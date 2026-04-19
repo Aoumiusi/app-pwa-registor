@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4CAF50">
+    <meta name="description" content="数値の加算・減算を行い、計算履歴を管理するレジスタアプリ">
+    <title>レジスタアプリ</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            height: 100dvh;
+            box-sizing: border-box;
+        }
+        .app-container {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 0;
+            font-size: 24px;
+        }
+        .display {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            min-height: 40px;
+            font-size: 24px;
+            text-align: right;
+        }
+        .history {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            flex: 1;
+            overflow-y: auto;
+        }
+        .history-item {
+            padding: 5px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        .history-item:hover {
+            background-color: #f0f0f0;
+        }
+        .total {
+            font-weight: bold;
+            margin-top: 10px;
+            padding: 5px;
+            background-color: #e9e9e9;
+        }
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+        button {
+            padding: 12px;
+            font-size: 18px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #f0f0f0;
+        }
+        .operation {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .operation:hover {
+            background-color: #45a049;
+        }
+        .clear {
+            background-color: #f44336;
+            color: white;
+        }
+        .clear:hover {
+            background-color: #d32f2f;
+        }
+        .backspace {
+            background-color: #2196F3;
+            color: white;
+        }
+        .backspace:hover {
+            background-color: #0b7dda;
+        }
+        .repeat {
+            background-color: #FF9800;
+            color: white;
+        }
+        .repeat:hover {
+            background-color: #e68a00;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 20px;
+            border-radius: 5px;
+            width: 80%;
+            max-width: 400px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+        .modal-buttons button {
+            flex: 1;
+            margin: 0 5px;
+        }
+        .error {
+            color: #f44336;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <h1>レジスタアプリ</h1>
+        
+        <div class="history" id="history">
+            <div class="total" id="total">合計: 0</div>
+        </div>
+        
+        <div class="display" id="display">0</div>
+        
+        <div class="keypad">
+            <button class="digit" onclick="appendDigit(7)">7</button>
+            <button class="digit" onclick="appendDigit(8)">8</button>
+            <button class="digit" onclick="appendDigit(9)">9</button>
+            <button class="operation" onclick="performOperation('+')">+</button>
+            
+            <button class="digit" onclick="appendDigit(4)">4</button>
+            <button class="digit" onclick="appendDigit(5)">5</button>
+            <button class="digit" onclick="appendDigit(6)">6</button>
+            <button class="operation" onclick="performOperation('-')">-</button>
+            
+            <button class="digit" onclick="appendDigit(1)">1</button>
+            <button class="digit" onclick="appendDigit(2)">2</button>
+            <button class="digit" onclick="appendDigit(3)">3</button>
+            <button class="repeat" onclick="repeatLastOperation()">×</button>
+            
+            <button class="digit" onclick="appendDigit(0)">0</button>
+            <button class="digit" onclick="appendDecimal()">.</button>
+            <button class="backspace" onclick="backspace()">⌫</button>
+            <button class="clear" onclick="clearAll()">C</button>
+        </div>
+        
+        <div id="errorMessage" class="error"></div>
+    </div>
+    
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <h3>計算過程の編集</h3>
+            <p>値: <input type="number" id="editValue" min="0" step="0.000001"></p>
+            <p>
+                操作: 
+                <select id="editOperation">
+                    <option value="+">+</option>
+                    <option value="-">-</option>
+                </select>
+            </p>
+            <div class="modal-buttons">
+                <button onclick="closeEditModal()">キャンセル</button>
+                <button onclick="deleteHistoryItem()" style="background-color: #f44336; color: white;">削除</button>
+                <button onclick="updateHistoryItem()" style="background-color: #4CAF50; color: white;">更新</button>
+            </div>
+            <div id="modalError" class="error"></div>
+        </div>
+    </div>
+
+    <script>
+        // アプリの状態
+        let currentInput = '0';
+        let history = [];
+        let total = 0;
+        let currentEditIndex = -1;
+        
+        // DOM要素
+        const displayEl = document.getElementById('display');
+        const historyEl = document.getElementById('history');
+        const totalEl = document.getElementById('total');
+        const errorMessageEl = document.getElementById('errorMessage');
+        const editModal = document.getElementById('editModal');
+        const editValueEl = document.getElementById('editValue');
+        const editOperationEl = document.getElementById('editOperation');
+        const modalErrorEl = document.getElementById('modalError');
+        
+        // 数字入力
+        function appendDigit(digit) {
+            clearError();
+            
+            if (currentInput === '0') {
+                currentInput = digit.toString();
+            } else {
+                currentInput += digit.toString();
+            }
+            
+            updateDisplay();
+        }
+        
+        // 小数点入力
+        function appendDecimal() {
+            clearError();
+            
+            if (!currentInput.includes('.')) {
+                currentInput += '.';
+            }
+            
+            updateDisplay();
+        }
+        
+        // バックスペース
+        function backspace() {
+            clearError();
+            
+            if (currentInput.length > 1) {
+                currentInput = currentInput.slice(0, -1);
+            } else {
+                currentInput = '0';
+            }
+            
+            updateDisplay();
+        }
+        
+        // 計算実行（加算・減算）
+        function performOperation(operation) {
+            clearError();
+            
+            const value = parseFloat(currentInput);
+            
+            // 値が0以上かチェック
+            if (isNaN(value) || value < 0) {
+                showError('0以上の値を入力してください');
+                return;
+            }
+            
+            // 小数点以下6桁まで
+            const roundedValue = Math.round(value * 1000000) / 1000000;
+            
+            // 履歴に追加
+            history.push({
+                value: roundedValue,
+                operation: operation,
+                repeats: 0
+            });
+            
+            // 計算実行
+            if (operation === '+') {
+                total += roundedValue;
+            } else if (operation === '-') {
+                total -= roundedValue;
+            }
+            
+            // 合計も小数点以下6桁まで
+            total = Math.round(total * 1000000) / 1000000;
+            
+            // 表示更新
+            currentInput = '0';
+            updateDisplay();
+            updateHistory();
+        }
+        
+        // 最後の操作を繰り返す
+        function repeatLastOperation() {
+            clearError();
+            
+            const repeats = parseFloat(currentInput);
+            
+            // 繰り返し回数が1以上の整数かチェック
+            if (isNaN(repeats) || repeats <= 0 || !Number.isInteger(repeats)) {
+                showError('繰り返し回数は1以上の整数を入力してください');
+                return;
+            }
+            
+            // 履歴が空の場合
+            if (history.length === 0) {
+                showError('繰り返し対象が存在しません');
+                return;
+            }
+            
+            // 最後の操作を取得
+            const lastOperation = history[history.length - 1];
+            
+            // 繰り返し回数を設定
+            lastOperation.repeats = repeats;
+            
+            // 計算実行
+            for (let i = 1; i < repeats; i++) {  // 1回は既に実行済みなので1から開始
+                if (lastOperation.operation === '+') {
+                    total += lastOperation.value;
+                } else if (lastOperation.operation === '-') {
+                    total -= lastOperation.value;
+                }
+            }
+            
+            // 合計も小数点以下6桁まで
+            total = Math.round(total * 1000000) / 1000000;
+            
+            // 表示更新
+            currentInput = '0';
+            updateDisplay();
+            updateHistory();
+        }
+        
+        // 全てクリア
+        function clearAll() {
+            clearError();
+            
+            currentInput = '0';
+            history = [];
+            total = 0;
+            
+            updateDisplay();
+            updateHistory();
+        }
+        
+        // 表示更新
+        function updateDisplay() {
+            displayEl.textContent = currentInput;
+        }
+        
+        // 履歴更新
+        function updateHistory() {
+            // 合計表示のみを残して一旦クリア
+            while (historyEl.firstChild) {
+                historyEl.removeChild(historyEl.firstChild);
+            }
+            
+            // 履歴アイテムを追加
+            history.forEach((item, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                
+                let itemText = `${item.value.toString()} ${item.operation}`;
+                
+                if (item.repeats > 1) {
+                    itemText += ` x ${item.repeats}`;
+                }
+                
+                historyItem.textContent = itemText;
+                
+                // クリックイベントを追加
+                historyItem.addEventListener('click', () => {
+                    openEditModal(index);
+                });
+                
+                historyEl.appendChild(historyItem);
+            });
+            
+            // 合計表示
+            const totalItem = document.createElement('div');
+            totalItem.className = 'total';
+            totalItem.id = 'total';
+            totalItem.textContent = `合計: ${total}`;
+            historyEl.appendChild(totalItem);
+            
+            // 自動スクロール
+            historyEl.scrollTop = historyEl.scrollHeight;
+        }
+        
+        // 編集モーダルを開く
+        function openEditModal(index) {
+            currentEditIndex = index;
+            const item = history[index];
+            
+            editValueEl.value = item.value;
+            editOperationEl.value = item.operation;
+            
+            // 繰り返し対象になっているかチェック
+            const isTargetOfRepeat = history.some((h, i) => {
+                return i > index && h.repeats > 0;
+            });
+            
+            // 削除ボタンの無効化設定
+            document.querySelector('button[onclick="deleteHistoryItem()"]').disabled = isTargetOfRepeat;
+            
+            editModal.style.display = 'block';
+        }
+        
+        // 編集モーダルを閉じる
+        function closeEditModal() {
+            editModal.style.display = 'none';
+            modalErrorEl.textContent = '';
+        }
+        
+        // 履歴アイテムを更新
+        function updateHistoryItem() {
+            const newValue = parseFloat(editValueEl.value);
+            
+            // 値が0以上かチェック
+            if (isNaN(newValue) || newValue < 0) {
+                modalErrorEl.textContent = '0以上の値を入力してください';
+                return;
+            }
+            
+            // 小数点以下6桁までの値
+            const roundedValue = Math.round(newValue * 1000000) / 1000000;
+            
+            const newOperation = editOperationEl.value;
+            const oldItem = history[currentEditIndex];
+            
+            // 再計算
+            recalculateTotal(currentEditIndex, {
+                value: roundedValue,
+                operation: newOperation,
+                repeats: oldItem.repeats
+            });
+            
+            closeEditModal();
+        }
+        
+        // 履歴アイテムを削除
+        function deleteHistoryItem() {
+            // 繰り返し対象になっているかの最終チェック
+            const isTargetOfRepeat = history.some((h, i) => {
+                return i > currentEditIndex && h.repeats > 0;
+            });
+            
+            if (isTargetOfRepeat) {
+                modalErrorEl.textContent = '繰り返し操作の対象となっている計算過程は削除できません';
+                return;
+            }
+            
+            // 再計算（削除するので値は0、操作は+、繰り返しも0）
+            recalculateTotal(currentEditIndex, null);
+            
+            closeEditModal();
+        }
+        
+        // 合計を再計算
+        function recalculateTotal(editIndex, newItem) {
+            // 履歴からアイテムを削除または更新
+            if (newItem === null) {
+                history.splice(editIndex, 1);
+            } else {
+                history[editIndex] = newItem;
+            }
+            
+            // ゼロから合計を再計算
+            total = 0;
+            history.forEach(item => {
+                const effectiveValue = item.value * (item.repeats > 0 ? item.repeats : 1);
+                
+                if (item.operation === '+') {
+                    total += effectiveValue;
+                } else if (item.operation === '-') {
+                    total -= effectiveValue;
+                }
+            });
+            
+            // 合計も小数点以下6桁まで
+            total = Math.round(total * 1000000) / 1000000;
+            
+            // 表示更新
+            updateHistory();
+        }
+        
+        // エラーメッセージ表示
+        function showError(message) {
+            errorMessageEl.textContent = message;
+        }
+        
+        // エラーメッセージクリア
+        function clearError() {
+            errorMessageEl.textContent = '';
+        }
+        
+        // 初期表示
+        updateDisplay();
+    </script>
+        
+        <!-- PWA関連のスクリプト -->
+        <script>
+            // サービスワーカーの登録
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('service-worker.js')
+                        .then(registration => {
+                            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                        })
+                        .catch(error => {
+                            console.log('ServiceWorker registration failed: ', error);
+                        });
+                });
+            }
+            
+            // インストールプロンプト処理
+            let deferredPrompt;
+            const installButton = document.createElement('button');
+            installButton.style.display = 'none';
+            installButton.textContent = 'アプリをインストール';
+            installButton.className = 'operation';
+            installButton.style.position = 'fixed';
+            installButton.style.bottom = '20px';
+            installButton.style.right = '20px';
+            installButton.style.zIndex = '999';
+            installButton.style.padding = '10px 15px';
+            document.body.appendChild(installButton);
+            
+            window.addEventListener('beforeinstallprompt', (e) => {
+                // インストールプロンプトを防ぐ
+                e.preventDefault();
+                // イベントを保存
+                deferredPrompt = e;
+                // インストールボタンを表示
+                installButton.style.display = 'block';
+            });
+            
+            installButton.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    // プロンプトを表示
+                    deferredPrompt.prompt();
+                    // ユーザーの選択を待つ
+                    const { outcome } = await deferredPrompt.userChoice;
+                    console.log(`User response to the install prompt: ${outcome}`);
+                    // prompt()は一度しか呼べない
+                    deferredPrompt = null;
+                    // ボタンを非表示
+                    installButton.style.display = 'none';
+                }
+            });
+            
+            window.addEventListener('appinstalled', (evt) => {
+                console.log('アプリがインストールされました');
+                installButton.style.display = 'none';
+            });
+        </script>
+</body>
+</html>

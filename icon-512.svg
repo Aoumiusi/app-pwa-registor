@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="102" fill="#4CAF50" />
+  
+  <!-- レジスター本体 -->
+  <rect x="106" y="106" width="300" height="240" rx="15" fill="#333" />
+  
+  <!-- レシート出力部分 -->
+  <rect x="136" y="126" width="240" height="70" rx="6" fill="#f0f0f0" />
+  <rect x="146" y="156" width="220" height="15" fill="#ddd" />
+  <rect x="176" y="136" width="160" height="8" fill="#ddd" />
+  
+  <!-- 金額表示画面 -->
+  <rect x="136" y="216" width="240" height="60" rx="5" fill="#222" />
+  <rect x="146" y="226" width="220" height="40" rx="3" fill="#88ee88" />
+  
+  <!-- ボタン部分 -->
+  <rect x="106" y="366" width="300" height="80" rx="8" fill="#444" />
+  
+  <!-- ボタン -->
+  <circle cx="146" cy="406" r="20" fill="#ddd" />
+  <circle cx="196" cy="406" r="20" fill="#ddd" />
+  <circle cx="246" cy="406" r="20" fill="#ddd" />
+  <circle cx="296" cy="406" r="20" fill="#ddd" />
+  <circle cx="346" cy="406" r="20" fill="#ddd" />
+  
+  <!-- 引き出し -->
+  <rect x="126" y="306" width="260" height="40" rx="5" fill="#555" />
+  <rect x="246" y="318" width="40" height="15" rx="3" fill="#777" />
+</svg>
